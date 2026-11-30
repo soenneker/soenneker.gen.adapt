@@ -27,7 +27,7 @@
         <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.189" />
         <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.256" />
         <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2668" />
-        <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.752" />
+        <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.753" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.348" />
         <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1454" />
         <PackageReference Include="TUnit" Version="1.90.0" />
