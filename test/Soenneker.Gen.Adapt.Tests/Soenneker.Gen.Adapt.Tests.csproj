@@ -24,7 +24,7 @@
         <PackageReference Include="Facet.Extensions" Version="6.7.0" />
         <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
         <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.812" />
-        <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.195" />
+        <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.196" />
         <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.263" />
         <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2672" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.754" />
