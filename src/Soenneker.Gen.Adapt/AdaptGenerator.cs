@@ -119,14 +119,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
         // Also scan .razor files for Adapt calls
         // NOTE: Razor compilation happens after source generation, so we need to pre-scan
-        IncrementalValuesProvider<(string path, string content)> razorFiles = context.AdditionalTextsProvider.Where(static file => file.Path.EndsWith(".razor"))
-            .Select(static (file, ct) =>
-            {
-                SourceText? text = file.GetText(ct);
-                return (file.Path, text?.ToString() ?? string.Empty);
-            });
-
-        IncrementalValuesProvider<string> razorAdaptCalls = razorFiles.SelectMany(static (pair, _) => ExtractAdaptCallsFromRazor(pair.path, pair.content));
+        IncrementalValuesProvider<string> razorAdaptCalls = context.AdditionalTextsProvider
+            .Where(static file => file.Path.EndsWith(".razor", StringComparison.Ordinal))
+            .SelectMany(static (file, ct) => ExtractAdaptCallsFromRazor(file.Path, file.GetText(ct)?.ToString() ?? string.Empty));
 
         // Combine everything with compilation
         IncrementalValueProvider<(Compilation, ImmutableArray<InvocationExpressionSyntax>, ImmutableArray<string>)> allData =
