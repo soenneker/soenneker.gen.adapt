@@ -25,7 +25,7 @@
         <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
         <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.814" />
         <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.206" />
-        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.273" />
+        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.274" />
         <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2683" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.755" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.350" />
