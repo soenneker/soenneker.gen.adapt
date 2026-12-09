@@ -26,7 +26,7 @@
         <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.814" />
         <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.207" />
         <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.275" />
-        <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2683" />
+        <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2684" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.755" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.350" />
         <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1476" />
