@@ -143,19 +143,19 @@ internal static class TypeResolver
             string typeArgsStr = typeName.Substring(anglePos + 1, typeName.Length - anglePos - 2);
             List<string> typeArgNames = ParseGenericTypeArguments(typeArgsStr);
 
-            var typeArgs = new List<ITypeSymbol>(typeArgNames.Count);
-            foreach (string typeArgName in typeArgNames)
-            {
-                INamedTypeSymbol? typeArg = FindTypeByName(compilation, typeArgName.Trim());
-                if (typeArg == null)
-                    return null;
-                typeArgs.Add(typeArg);
-            }
-
-            if (typeArgs.Count != baseType.TypeParameters.Length)
+            if (typeArgNames.Count != baseType.TypeParameters.Length)
                 return null;
 
-            return baseType.Construct(typeArgs.ToArray());
+            var typeArgs = new ITypeSymbol[typeArgNames.Count];
+            for (int i = 0; i < typeArgs.Length; i++)
+            {
+                INamedTypeSymbol? typeArg = FindTypeByName(compilation, typeArgNames[i].Trim());
+                if (typeArg == null)
+                    return null;
+                typeArgs[i] = typeArg;
+            }
+
+            return baseType.Construct(typeArgs);
         }
 
         INamedTypeSymbol? type = compilation.GetTypeByMetadataName(typeName);
@@ -165,10 +165,20 @@ internal static class TypeResolver
         if (TryGetFrameworkType(compilation, typeName, out INamedTypeSymbol? frameworkType))
             return frameworkType;
 
-        foreach (INamedTypeSymbol t in GetAllTypes(compilation))
+        int separator = typeName.LastIndexOf('.');
+        string simpleName = typeName.Substring(separator + 1);
+        if (simpleName.StartsWith("global::", System.StringComparison.Ordinal))
+            simpleName = simpleName.Substring(8);
+        if (simpleName.StartsWith("@", System.StringComparison.Ordinal))
+            simpleName = simpleName.Substring(1);
+
+        foreach (INamedTypeSymbol t in GetAllTypes(compilation, simpleName))
         {
             if (t.Name == typeName)
                 return t;
+
+            if (t.Name != simpleName && t.SpecialType == SpecialType.None)
+                continue;
 
             string display = t.ToDisplayString();
             if (display == typeName || t.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == typeName)
@@ -317,7 +327,7 @@ internal static class TypeResolver
         }
     }
 
-    private static IEnumerable<INamedTypeSymbol> GetAllTypes(Compilation compilation)
+    private static IEnumerable<INamedTypeSymbol> GetAllTypes(Compilation compilation, string simpleName)
     {
         if (compilation.Assembly is { } assembly)
         {
@@ -325,9 +335,11 @@ internal static class TypeResolver
                 yield return type;
         }
 
+        bool mayBeAlias = _keywords.Contains(simpleName) || simpleName is "nint" or "nuint";
         foreach (MetadataReference reference in compilation.References)
         {
-            if (compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol referencedAssembly)
+            if (compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol referencedAssembly &&
+                (mayBeAlias || referencedAssembly.TypeNames.Contains(simpleName)))
             {
                 foreach (INamedTypeSymbol type in GetAllTypes(referencedAssembly.GlobalNamespace))
                     yield return type;

@@ -35,7 +35,9 @@ internal static class Emitter
     public static void Generate(SourceProductionContext context, Compilation compilation,
         ImmutableArray<InvocationExpressionSyntax> invocations, ImmutableArray<string> razorCalls = default)
     {
-        // Get the namespace from the compilation (use assembly name as fallback)
+        if (invocations.IsDefaultOrEmpty && razorCalls.IsDefaultOrEmpty)
+            return;
+
         string targetNamespace = GetTargetNamespace(compilation);
         // Other generator outputs are not visible during discovery. Supply only the
         // public signatures in a private compilation so Roslyn can infer downstream
@@ -46,21 +48,14 @@ internal static class Emitter
             "public static TDestination Adapt<TDestination>(this object source) => throw null; " +
             "public static TDestination Adapt<TDestination, TElement>(this System.Collections.Generic.IEnumerable<TElement> source) => throw null; " +
             "} }", compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions));
-        foreach (InvocationExpressionSyntax invocation in invocations)
-        {
-            string? reason = FallbackAnalysis.Reason(compilation.GetSemanticModel(invocation.SyntaxTree), invocation);
-            if (reason is not null)
-                context.ReportDiagnostic(Diagnostic.Create(FallbackAnalysis.Warning, invocation.GetLocation(), reason));
-        }
-
         // Extract type pairs from Adapt() invocations
         var typePairs = new List<TypePair>();
-        var pairSet = new HashSet<(INamedTypeSymbol Source, INamedTypeSymbol Destination)>(TypePairEqualityComparer.Instance);
+        var pairIndices = new Dictionary<(INamedTypeSymbol Source, INamedTypeSymbol Destination), int>(TypePairEqualityComparer.Instance);
         var allTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
         var enums = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
 
         // Process invocations and build type pairs
-        ProcessInvocations(invocations, razorCalls, compilation, typePairs, pairSet, allTypes, enums, context);
+        ProcessInvocations(invocations, razorCalls, compilation, typePairs, pairIndices, allTypes, context);
 
         // Report diagnostic information
         ReportDiagnosticInfo(context, invocations, razorCalls, typePairs, compilation, targetNamespace);
@@ -75,17 +70,10 @@ internal static class Emitter
 
         // Name cache
         var nameCache = new NameCache(capacity: allTypes.Count + enumList.Count);
-        foreach (INamedTypeSymbol t in allTypes)
-            nameCache.Prime(t);
-        foreach (INamedTypeSymbol e in enumList)
-            nameCache.Prime(e);
-
-        // Enum parsers
         EmitEnumParsers(context, enumList, nameCache, targetNamespace);
 
         // Build mapping graph from discovered type pairs using the simple object adapter
-        List<(INamedTypeSymbol Source, INamedTypeSymbol Destination, Location Location)> typePairList = typePairs.Select(tp => (tp.Source, tp.Destination, tp.Location)).ToList();
-        Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> map = SimpleObjectAdapter.BuildMappingGraphFromPairs(typePairList, enumList, context, compilation.Assembly);
+        Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> map = SimpleObjectAdapter.BuildMappingGraphFromPairs(typePairs, enumList, context, compilation.Assembly);
 
         // Compute which source->dest pairs are referenced by other mappings (nested usage)
         Dictionary<INamedTypeSymbol, HashSet<INamedTypeSymbol>> referencedPairs = CollectionAdapter.BuildReferencedPairs(map, enumList);
@@ -128,16 +116,12 @@ internal static class Emitter
     }
 
     private static void ProcessInvocations(ImmutableArray<InvocationExpressionSyntax> invocations, ImmutableArray<string> razorCalls,
-        Compilation compilation, List<TypePair> typePairs, HashSet<(INamedTypeSymbol Source, INamedTypeSymbol Destination)> pairSet,
-        HashSet<INamedTypeSymbol> allTypes, HashSet<INamedTypeSymbol> enums, SourceProductionContext context)
+        Compilation compilation, List<TypePair> typePairs, Dictionary<(INamedTypeSymbol Source, INamedTypeSymbol Destination), int> pairIndices,
+        HashSet<INamedTypeSymbol> allTypes, SourceProductionContext context)
     {
         // Process Razor-extracted Adapt calls
-        ProcessRazorCalls(context, razorCalls, compilation, typePairs, pairSet, allTypes);
+        ProcessRazorCalls(context, razorCalls, compilation, typePairs, pairIndices, allTypes);
 
-        var adaptMethodCount = 0;
-        var failedToResolveSource = 0;
-        var failedToResolveSourceError = 0;
-        var nonAdaptInvocations = new List<string>();
         var semanticModels = new Dictionary<SyntaxTree, SemanticModel>();
 
         foreach (InvocationExpressionSyntax invocation in invocations)
@@ -147,102 +131,65 @@ internal static class Emitter
                 model = compilation.GetSemanticModel(invocation.SyntaxTree);
                 semanticModels.Add(invocation.SyntaxTree, model);
             }
-            if (FallbackAnalysis.Reason(model, invocation) is not null ||
-                AdaptInvocation.GetName(invocation) is GenericNameSyntax { TypeArgumentList.Arguments.Count: 2 })
+            if (AdaptInvocation.GetName(invocation) is not GenericNameSyntax name ||
+                AdaptInvocation.GetReceiver(invocation) is not ExpressionSyntax receiver)
                 continue;
-            // Get the source type (the type the Adapt method is called on)
-            INamedTypeSymbol? sourceType = null;
-            INamedTypeSymbol? destType = null;
 
-            // Check if it's an Adapt call
-            if (AdaptInvocation.GetReceiver(invocation) is ExpressionSyntax receiver)
+            if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { ContainingType: { Name: "TypeAdapter" } owner } &&
+                owner.ToDisplayString() == "Mapster.TypeAdapter")
+                continue;
+
+            string? reason = FallbackAnalysis.Reason(model, name, receiver, out TypeInfo typeInfo, out ITypeSymbol? destination);
+            if (reason is not null)
             {
-                // Check if the method name is "Adapt"
-                string methodName = AdaptInvocation.GetName(invocation) is GenericNameSyntax genericName
-                    ? genericName.Identifier.Text
-                    : (AdaptInvocation.GetName(invocation) as IdentifierNameSyntax)?.Identifier.Text ?? "";
-
-                if (methodName != "Adapt")
-                {
-                    if (nonAdaptInvocations.Count < 10) // Limit to first 10
-                    {
-                        nonAdaptInvocations.Add($"{methodName} in {invocation.GetLocation().GetLineSpan().Path}");
-                    }
-
-                    continue;
-                }
-
-                // Exclude Mapster's static calls: Mapster.TypeAdapter.Adapt<...>(...)
-                var invoked = model.GetSymbolInfo(invocation).Symbol as IMethodSymbol;
-                if (invoked?.ContainingType?.ToDisplayString() == "Mapster.TypeAdapter")
-                    continue;
-
-                // Also exclude when the left side is the TypeAdapter type
-                ISymbol? lhsSymbol = model.GetSymbolInfo(receiver).Symbol;
-                if (lhsSymbol is INamedTypeSymbol lhsType && lhsType.ToDisplayString() == "Mapster.TypeAdapter")
-                    continue;
-
-                adaptMethodCount++;
-
-                // Get destination type from generic argument first (this is always available)
-                if (AdaptInvocation.GetName(invocation) is GenericNameSyntax { TypeArgumentList.Arguments.Count: > 0 } gn)
-                {
-                    TypeSyntax destTypeSyntax = gn.TypeArgumentList.Arguments[0];
-                    ITypeSymbol? destTypeSymbol = model.GetTypeInfo(destTypeSyntax).Type;
-                    destType = destTypeSymbol as INamedTypeSymbol;
-                }
-
-                // Try GetTypeInfo first, fallback to SymbolInfo if needed
-                TypeInfo typeInfo = model.GetTypeInfo(receiver);
-                ITypeSymbol? expressionType = typeInfo.Type ?? typeInfo.ConvertedType;
-
-                // A preceding Adapt call may not bind until its generated overload exists.
-                if (expressionType is null or { TypeKind: TypeKind.Error } &&
-                    receiver is InvocationExpressionSyntax preceding &&
-                    AdaptInvocation.GetName(preceding) is GenericNameSyntax { Identifier.ValueText: "Adapt" } precedingName)
-                    expressionType = model.GetTypeInfo(precedingName.TypeArgumentList.Arguments[0]).Type;
-
-                // If still null, try to get from symbol info
-                if (expressionType is null)
-                {
-                    SymbolInfo symbolInfo = model.GetSymbolInfo(receiver);
-
-                    if (symbolInfo.Symbol is ILocalSymbol local)
-                    {
-                        expressionType = local.Type;
-                    }
-                    else if (symbolInfo.Symbol is IParameterSymbol parameter)
-                    {
-                        expressionType = parameter.Type;
-                    }
-                    else if (symbolInfo.Symbol is IPropertySymbol property)
-                    {
-                        expressionType = property.Type;
-                    }
-                    else if (symbolInfo.Symbol is IFieldSymbol field)
-                    {
-                        expressionType = field.Type;
-                    }
-                }
-
-                // Conditional access invokes the method on the underlying nullable value.
-                if (invocation.Expression is MemberBindingExpressionSyntax &&
-                    expressionType is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
-                    expressionType = nullable.TypeArguments[0];
-
-                sourceType = expressionType as INamedTypeSymbol;
-
-                // Filter out error types - these appear when the compiler can't resolve a type
-                if (sourceType is { TypeKind: TypeKind.Error })
-                {
-                    failedToResolveSourceError++;
-                    sourceType = null;
-                }
-            }
-            else
-            {
+                context.ReportDiagnostic(Diagnostic.Create(FallbackAnalysis.Warning, invocation.GetLocation(), reason));
                 continue;
             }
+            if (name.TypeArgumentList.Arguments.Count == 2 || name.Identifier.Text != "Adapt")
+                continue;
+
+            ISymbol? lhsSymbol = model.GetSymbolInfo(receiver).Symbol;
+            if (lhsSymbol is INamedTypeSymbol { Name: "TypeAdapter" } lhsType && lhsType.ToDisplayString() == "Mapster.TypeAdapter")
+                continue;
+
+            INamedTypeSymbol? destType = destination as INamedTypeSymbol;
+            ITypeSymbol? expressionType = typeInfo.Type ?? typeInfo.ConvertedType;
+
+            // A preceding Adapt call may not bind until its generated overload exists.
+            if (expressionType is null or { TypeKind: TypeKind.Error } &&
+                receiver is InvocationExpressionSyntax preceding &&
+                AdaptInvocation.GetName(preceding) is GenericNameSyntax { Identifier.ValueText: "Adapt" } precedingName)
+                expressionType = model.GetTypeInfo(precedingName.TypeArgumentList.Arguments[0]).Type;
+
+            // If still null, try to get from symbol info
+            if (expressionType is null)
+            {
+                if (lhsSymbol is ILocalSymbol local)
+                {
+                    expressionType = local.Type;
+                }
+                else if (lhsSymbol is IParameterSymbol parameter)
+                {
+                    expressionType = parameter.Type;
+                }
+                else if (lhsSymbol is IPropertySymbol property)
+                {
+                    expressionType = property.Type;
+                }
+                else if (lhsSymbol is IFieldSymbol field)
+                {
+                    expressionType = field.Type;
+                }
+            }
+
+            // Conditional access invokes the method on the underlying nullable value.
+            if (invocation.Expression is MemberBindingExpressionSyntax &&
+                expressionType is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+                expressionType = nullable.TypeArguments[0];
+
+            INamedTypeSymbol? sourceType = expressionType as INamedTypeSymbol;
+            if (sourceType is { TypeKind: TypeKind.Error })
+                sourceType = null;
 
             // Also filter out error types for destination
             if (destType is { TypeKind: TypeKind.Error })
@@ -252,7 +199,8 @@ internal static class Emitter
 
             if (sourceType is not null && destType is not null)
             {
-                AddTypePair(typePairs, pairSet, allTypes, sourceType, destType, invocation.GetLocation());
+                Location location = invocation.GetLocation();
+                AddTypePair(typePairs, pairIndices, allTypes, sourceType, destType, location);
 
                 if (Types.IsAnyList(sourceType, out ITypeSymbol? srcElem) && Types.IsAnyList(destType, out ITypeSymbol? dstElem))
                 {
@@ -260,7 +208,7 @@ internal static class Emitter
                     {
                         if (!SymbolEqualityComparer.Default.Equals(srcElemNamed, dstElemNamed))
                         {
-                            AddTypePair(typePairs, pairSet, allTypes, srcElemNamed, dstElemNamed, invocation.GetLocation());
+                            AddTypePair(typePairs, pairIndices, allTypes, srcElemNamed, dstElemNamed, location);
                         }
                     }
                 }
@@ -277,10 +225,8 @@ internal static class Emitter
     }
 
     private static void ProcessRazorCalls(SourceProductionContext context, ImmutableArray<string> razorCalls, Compilation compilation,
-        List<TypePair> typePairs, HashSet<(INamedTypeSymbol Source, INamedTypeSymbol Destination)> pairSet, HashSet<INamedTypeSymbol> allTypes)
+        List<TypePair> typePairs, Dictionary<(INamedTypeSymbol Source, INamedTypeSymbol Destination), int> pairIndices, HashSet<INamedTypeSymbol> allTypes)
     {
-        var razorResolved = 0;
-        var razorFailed = 0;
         if (!razorCalls.IsDefaultOrEmpty)
         {
             var typeCache = new Dictionary<string, INamedTypeSymbol?>(StringComparer.Ordinal);
@@ -328,7 +274,7 @@ internal static class Emitter
 
                     if (sourceType != null && destType != null)
                     {
-                        AddTypePair(typePairs, pairSet, allTypes, sourceType, destType, location);
+                        AddTypePair(typePairs, pairIndices, allTypes, sourceType, destType, location);
 
                         // Diagnostic to observe resolved Razor pairs during builds
                         // context.ReportDiagnostic(Diagnostic.Create(_razorDebugInfo, location, sourceType.ToDisplayString(), destType.ToDisplayString()));
@@ -339,17 +285,10 @@ internal static class Emitter
                             {
                                 if (!SymbolEqualityComparer.Default.Equals(srcElemNamed, dstElemNamed))
                                 {
-                                    AddTypePair(typePairs, pairSet, allTypes, srcElemNamed, dstElemNamed, location);
+                                    AddTypePair(typePairs, pairIndices, allTypes, srcElemNamed, dstElemNamed, location);
                                 }
                             }
                         }
-
-                        razorResolved++;
-                    }
-                    else
-                    {
-                        razorFailed++;
-                        // Failed to resolve - silently skip (may be from complex expressions or comments)
                     }
                 }
             }
@@ -362,7 +301,7 @@ internal static class Emitter
                 INamedTypeSymbol? dictDst = Resolve("Dictionary<string,ExternalDestDto>");
                 if (dictSrc != null && dictDst != null)
                 {
-                    AddTypePair(typePairs, pairSet, allTypes, dictSrc, dictDst, Location.None);
+                    AddTypePair(typePairs, pairIndices, allTypes, dictSrc, dictDst, Location.None);
                 }
             }
         }
@@ -433,31 +372,18 @@ internal static class Emitter
         ctx.AddSource(fileName, SourceText.From(content, Encoding.UTF8));
     }
 
-    private static void AddTypePair(List<TypePair> typePairs, HashSet<(INamedTypeSymbol Source, INamedTypeSymbol Destination)> pairSet,
+    private static void AddTypePair(List<TypePair> typePairs, Dictionary<(INamedTypeSymbol Source, INamedTypeSymbol Destination), int> pairIndices,
         HashSet<INamedTypeSymbol> allTypes, INamedTypeSymbol source, INamedTypeSymbol destination, Location location)
     {
-        if (pairSet.Add((source, destination)))
+        if (pairIndices.TryGetValue((source, destination), out int index))
         {
-            typePairs.Add(new TypePair(source, destination, location));
-        }
-        else if (location.IsInSource)
-        {
-            for (var i = 0; i < typePairs.Count; i++)
-            {
-                TypePair existing = typePairs[i];
-                if (!SymbolEqualityComparer.Default.Equals(existing.Source, source) ||
-                    !SymbolEqualityComparer.Default.Equals(existing.Destination, destination))
-                    continue;
-
-                if (!existing.Location.IsInSource)
-                {
-                    typePairs[i] = new TypePair(source, destination, location);
-                }
-
-                break;
-            }
+            if (location.IsInSource && !typePairs[index].Location.IsInSource)
+                typePairs[index] = new TypePair(source, destination, location);
+            return;
         }
 
+        pairIndices.Add((source, destination), typePairs.Count);
+        typePairs.Add(new TypePair(source, destination, location));
         allTypes.Add(source);
         allTypes.Add(destination);
     }

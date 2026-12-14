@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 
 namespace Soenneker.Gen.Adapt;
 
@@ -212,75 +213,17 @@ internal static class Types
     public static bool IsUInt(ITypeSymbol t) => t.SpecialType == SpecialType.System_UInt32;
     public static bool IsULong(ITypeSymbol t) => t.SpecialType == SpecialType.System_UInt64;
 
-    public static bool IsGuid(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.Guid";
-        }
-        return false;
-    }
+    private static bool IsSystemType(ITypeSymbol type, string name) =>
+        type is INamedTypeSymbol { Arity: 0, ContainingType: null, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } }
+        && type.Name == name;
 
-    public static bool IsDateTime(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.DateTime";
-        }
-        return false;
-    }
-
-    public static bool IsDateTimeOffset(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.DateTimeOffset";
-        }
-        return false;
-    }
-
-    public static bool IsTimeSpan(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.TimeSpan";
-        }
-        return false;
-    }
-
-    public static bool IsDateOnly(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.DateOnly";
-        }
-        return false;
-    }
-
-    public static bool IsTimeOnly(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.TimeOnly";
-        }
-        return false;
-    }
-
-    public static bool IsUri(ITypeSymbol t)
-    {
-        if (t is INamedTypeSymbol nt)
-        {
-            string fq = nt.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fq == "global::System.Uri";
-        }
-        return false;
-    }
+    public static bool IsGuid(ITypeSymbol t) => IsSystemType(t, "Guid");
+    public static bool IsDateTime(ITypeSymbol t) => IsSystemType(t, "DateTime");
+    public static bool IsDateTimeOffset(ITypeSymbol t) => IsSystemType(t, "DateTimeOffset");
+    public static bool IsTimeSpan(ITypeSymbol t) => IsSystemType(t, "TimeSpan");
+    public static bool IsDateOnly(ITypeSymbol t) => IsSystemType(t, "DateOnly");
+    public static bool IsTimeOnly(ITypeSymbol t) => IsSystemType(t, "TimeOnly");
+    public static bool IsUri(ITypeSymbol t) => IsSystemType(t, "Uri");
 
     public static bool IsNullableOf(ITypeSymbol t, out ITypeSymbol? inner)
     {
@@ -293,17 +236,20 @@ internal static class Types
         return false;
     }
 
-    public static string Fq(ITypeSymbol t) => t.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+    private static readonly ConditionalWeakTable<ITypeSymbol, string> _qualifiedNames = new();
+
+    public static string Fq(ITypeSymbol t) =>
+        _qualifiedNames.GetValue(t, static symbol => symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
 
     public static string ShortName(ITypeSymbol t)
     {
-        string fq = t.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        string fq = Fq(t);
         return NamespaceHelper.ToShortName(fq, null);
     }
 
     public static string ShortName(ITypeSymbol t, HashSet<string> requiredNamespaces)
     {
-        string fq = t.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        string fq = Fq(t);
         return NamespaceHelper.ToShortName(fq, requiredNamespaces);
     }
 
@@ -318,7 +264,7 @@ internal static class Types
 
     public static bool HasIntValueProp(INamedTypeSymbol t)
     {
-        foreach (ISymbol? m in t.GetMembers())
+        foreach (ISymbol? m in t.GetMembers("Value"))
         {
             if (m is IPropertySymbol { Name: "Value", Type.SpecialType: SpecialType.System_Int32, GetMethod: not null })
                 return true;
@@ -328,7 +274,7 @@ internal static class Types
 
     public static bool HasStaticFromInt(INamedTypeSymbol t)
     {
-        foreach (ISymbol? m in t.GetMembers())
+        foreach (ISymbol? m in t.GetMembers("From"))
         {
             if (m is IMethodSymbol { IsStatic: true, Name: "From", Parameters.Length: 1 } me &&
                 me.Parameters[0].Type.SpecialType == SpecialType.System_Int32 &&
@@ -340,9 +286,15 @@ internal static class Types
 
     public static bool IsFrameworkType(INamedTypeSymbol t)
     {
-        string? ns = t.ContainingNamespace?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        if (ns is null) return false;
-        return ns == "global::System" || ns.StartsWith("global::System.");
+        INamespaceSymbol? ns = t.ContainingNamespace;
+        while (ns is { IsGlobalNamespace: false })
+        {
+            if (ns.ContainingNamespace.IsGlobalNamespace)
+                return ns.Name == "System";
+            ns = ns.ContainingNamespace;
+        }
+
+        return false;
     }
 
     /// <summary>

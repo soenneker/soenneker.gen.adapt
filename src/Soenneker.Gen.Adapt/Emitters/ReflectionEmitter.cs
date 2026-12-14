@@ -89,7 +89,7 @@ internal static class ReflectionEmitter
                     Type? element = destination.IsArray ? destination.GetElementType() : __FindGenericInterface(destination, typeof(IEnumerable<>))?.GetGenericArguments()[0];
                     if (element is not null)
                         return (Func<object, object>)typeof(GenAdapt).GetMethod(nameof(__CreateCollectionMapper), BindingFlags.NonPublic | BindingFlags.Static)!
-                            .MakeGenericMethod(element).Invoke(null, new object[] { destination })!;
+                            .MakeGenericMethod(element).Invoke(null, new object[] { source, destination })!;
                 }
 
                 var assignments = new List<(PropertyInfo Source, PropertyInfo Destination, bool Direct, bool Nullable)>();
@@ -146,8 +146,23 @@ internal static class ReflectionEmitter
 
             [RequiresUnreferencedCode("Runtime reflection mapping.")]
             [RequiresDynamicCode("Runtime reflection mapping.")]
-            private static Func<object, object> __CreateCollectionMapper<TElement>(Type destination)
+            private static Func<object, object> __CreateCollectionMapper<TElement>(Type source, Type destination)
             {
+                // Exact arrays and lists have the same element semantics as the runtime identity mapper.
+                if (source == typeof(TElement[]) || source == typeof(List<TElement>))
+                {
+                    if (destination == typeof(TElement[]))
+                        return static value => ((IEnumerable<TElement>)value).ToArray();
+                    if (destination.IsAssignableFrom(typeof(List<TElement>)))
+                        return static value => new List<TElement>((IEnumerable<TElement>)value);
+                    if (destination == typeof(HashSet<TElement>) || destination == typeof(ISet<TElement>) || destination == typeof(IReadOnlySet<TElement>))
+                        return static value => new HashSet<TElement>((IEnumerable<TElement>)value);
+                    if (destination == typeof(Queue<TElement>))
+                        return static value => new Queue<TElement>((IEnumerable<TElement>)value);
+                    if (destination == typeof(Stack<TElement>))
+                        return static value => new Stack<TElement>((IEnumerable<TElement>)value);
+                }
+
                 // Resolve the shape once. Element loops use typed storage and never
                 // invoke MakeGenericMethod or MethodInfo.Invoke.
                 Func<List<TElement>, object> finish;
@@ -188,11 +203,19 @@ internal static class ReflectionEmitter
                 {
                     int count = value is ICollection collection ? collection.Count : 0;
                     var result = new Dictionary<TKey, TValue>(count);
-                    foreach (var item in (IEnumerable<KeyValuePair<TSourceKey, TSourceValue>>)value)
+                    if (typeof(TSourceKey) == typeof(TKey) && typeof(TSourceValue) == typeof(TValue))
                     {
-                        TKey key = (TKey)__AdaptRuntime(item.Key!, typeof(TKey));
-                        TValue mapped = item.Value is null ? default! : (TValue)__AdaptRuntime(item.Value, typeof(TValue));
-                        result[key] = mapped;
+                        foreach (var item in (IEnumerable<KeyValuePair<TKey, TValue>>)value)
+                            result[item.Key] = item.Value;
+                    }
+                    else
+                    {
+                        foreach (var item in (IEnumerable<KeyValuePair<TSourceKey, TSourceValue>>)value)
+                        {
+                            TKey key = (TKey)__AdaptRuntime(item.Key!, typeof(TKey));
+                            TValue mapped = item.Value is null ? default! : (TValue)__AdaptRuntime(item.Value, typeof(TValue));
+                            result[key] = mapped;
+                        }
                     }
                     if (destination.IsInstanceOfType(result)) return result;
                     return Activator.CreateInstance(destination, result)!;

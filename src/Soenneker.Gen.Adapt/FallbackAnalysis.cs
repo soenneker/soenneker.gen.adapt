@@ -24,17 +24,17 @@ internal static class FallbackAnalysis
         return false;
     }
 
-    internal static string? Reason(SemanticModel model, InvocationExpressionSyntax call)
+    internal static string? Reason(SemanticModel model, GenericNameSyntax name, ExpressionSyntax receiver,
+        out TypeInfo sourceInfo, out ITypeSymbol? destination)
     {
-        if (AdaptInvocation.GetName(call) is not GenericNameSyntax name || AdaptInvocation.GetReceiver(call) is not ExpressionSyntax receiver)
-            return null;
-        if (model.GetSymbolInfo(call).Symbol is IMethodSymbol { ContainingType: { } owner } && owner.ToDisplayString() == "Mapster.TypeAdapter")
-            return null;
+        sourceInfo = default;
+        destination = null;
         if (name.Identifier.ValueText == "AdaptViaReflection")
             return "AdaptViaReflection was explicitly requested";
         if (name.Identifier.ValueText != "Adapt") return null;
-        ITypeSymbol? source = model.GetTypeInfo(receiver).Type;
-        ITypeSymbol? destination = model.GetTypeInfo(name.TypeArgumentList.Arguments[0]).Type;
+        sourceInfo = model.GetTypeInfo(receiver);
+        ITypeSymbol? source = sourceInfo.Type;
+        destination = model.GetTypeInfo(name.TypeArgumentList.Arguments[0]).Type;
         if (name.TypeArgumentList.Arguments.Count == 2)
         {
             ITypeSymbol? element = model.GetTypeInfo(name.TypeArgumentList.Arguments[1]).Type;

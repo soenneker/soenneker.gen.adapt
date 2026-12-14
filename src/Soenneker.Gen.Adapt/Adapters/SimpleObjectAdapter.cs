@@ -11,14 +11,17 @@ internal static class SimpleObjectAdapter
     /// Handles simple object-to-object adaptations (non-collection, non-dictionary types)
     /// </summary>
     public static Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> BuildMappingGraphFromPairs(
-        List<(INamedTypeSymbol Source, INamedTypeSymbol Destination, Location Location)> typePairs, List<INamedTypeSymbol> enums,
+        List<TypePair> typePairs, List<INamedTypeSymbol> enums,
         SourceProductionContext context, IAssemblySymbol? currentAssembly = null)
     {
         var map = new Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
         var processedNestedPairs = new HashSet<(INamedTypeSymbol Source, INamedTypeSymbol Destination)>(SymbolPairComparer.Instance);
 
-        foreach ((INamedTypeSymbol src, INamedTypeSymbol dst, Location location) in typePairs)
+        foreach (TypePair pair in typePairs)
         {
+            INamedTypeSymbol src = pair.Source;
+            INamedTypeSymbol dst = pair.Destination;
+            Location location = pair.Location;
             // Special handling for collection-to-collection adaptations
             if (Types.IsIEnumerable(src, out ITypeSymbol? srcElement) && Types.IsAnyList(dst, out ITypeSymbol? dstElement))
             {

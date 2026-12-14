@@ -16,14 +16,6 @@ internal sealed class NameCache
         _san = new Dictionary<ISymbol, string>(capacity, SymbolEqualityComparer.Default);
     }
 
-    public void Prime(ISymbol symbol)
-    {
-        if (!_fq.ContainsKey(symbol))
-            _fq[symbol] = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        if (!_san.ContainsKey(symbol))
-            _san[symbol] = Sanitize(_fq[symbol]);
-    }
-
     public void SetNamespaceSink(HashSet<string>? sink)
     {
         _namespaceSink = sink;
@@ -32,17 +24,15 @@ internal sealed class NameCache
     public string FullyQualified(ISymbol s)
     {
         if (_fq.TryGetValue(s, out string? v)) return v;
-        v = s.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        v = s is ITypeSymbol type ? Types.Fq(type) : s.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         _fq[s] = v;
-        if (!_san.ContainsKey(s)) _san[s] = Sanitize(v);
         return v;
     }
 
     public string Sanitized(ISymbol s)
     {
         if (_san.TryGetValue(s, out string? v)) return v;
-        FullyQualified(s);
-        return _san[s];
+        return _san[s] = Sanitize(FullyQualified(s));
     }
 
     public string ShortName(ISymbol s)

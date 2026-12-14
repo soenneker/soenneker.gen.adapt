@@ -129,7 +129,7 @@ internal static class Assignment
 
     private static string San(INamedTypeSymbol sym)
     {
-        string s = sym.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        string s = Types.Fq(sym);
         var sb = new StringBuilder(s.Length);
         for (var i = 0; i < s.Length; i++)
         {
