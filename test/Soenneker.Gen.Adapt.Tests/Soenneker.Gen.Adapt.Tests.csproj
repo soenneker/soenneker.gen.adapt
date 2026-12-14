@@ -23,13 +23,13 @@
         <PackageReference Include="AutoMapper" Version="17.0.0" />
         <PackageReference Include="Facet.Extensions" Version="6.8.0" />
         <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
-        <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.818" />
+        <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.819" />
         <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.218" />
-        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.293" />
-        <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2692" />
+        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.294" />
+        <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2693" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.758" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.352" />
-        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1496" />
+        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1498" />
         <PackageReference Include="TUnit" Version="1.92.1" />
     </ItemGroup>
 
