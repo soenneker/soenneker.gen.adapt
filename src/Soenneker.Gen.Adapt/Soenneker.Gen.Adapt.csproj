@@ -54,8 +54,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Keep the compile-time API compatible with SDK 10.0.1xx; the compiler supplies Roslyn at runtime. -->
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" PrivateAssets="all" />
+        <!-- The .NET 11.0.1xx SDK supplies Roslyn 5.12 when loading the generator. -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="[5.12.0]" PrivateAssets="all" />
     </ItemGroup>
     <ItemGroup>
         <None Include="Soenneker.Gen.Adapt.targets" Pack="true" PackagePath="build/" />
