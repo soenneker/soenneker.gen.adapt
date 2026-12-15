@@ -64,7 +64,7 @@ public sealed class ExternalProjectTests : UnitTest
         // Arrange
         var source = new ExternalProjectDto
         {
-            Id = null
+            Id = null!
         };
 
         // Act

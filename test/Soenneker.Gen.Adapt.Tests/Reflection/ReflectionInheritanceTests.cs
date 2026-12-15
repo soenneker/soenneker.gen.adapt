@@ -19,7 +19,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<DogDest>();
+        var result = ReflectionMap<DogDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -41,7 +41,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<CatDest>();
+        var result = ReflectionMap<CatDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -64,7 +64,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<CarDest>();
+        var result = ReflectionMap<CarDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -90,7 +90,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<SportCarDest>();
+        var result = ReflectionMap<SportCarDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -117,7 +117,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<EntityDest>();
+        var result = ReflectionMap<EntityDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -139,7 +139,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act - At runtime, it's actually a Car, so all Car properties are available
-        var result = source.AdaptViaReflection<CarDest>();
+        var result = ReflectionMap<CarDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -156,8 +156,8 @@ public sealed class ReflectionInheritanceTests : UnitTest
         var cat = new CatSource { Name = "Whiskers", Age = 2, LivesRemaining = 9, LikesLasagna = false };
 
         // Act
-        var dogResult = dog.AdaptViaReflection<DogDest>();
-        var catResult = cat.AdaptViaReflection<CatDest>();
+        var dogResult = ReflectionMap<DogDest>.Invoke(dog);
+        var catResult = ReflectionMap<CatDest>.Invoke(cat);
 
         // Assert
         dogResult.Name.Should().Be("Rex");
@@ -181,7 +181,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<SportCarDest>();
+        var result = ReflectionMap<SportCarDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -203,7 +203,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act - Map to base type (but concrete VehicleDest will be created)
-        var result = source.AdaptViaReflection<VehicleDest>();
+        var result = ReflectionMap<VehicleDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -223,7 +223,7 @@ public sealed class ReflectionInheritanceTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<EntityDest>();
+        var result = ReflectionMap<EntityDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -240,9 +240,9 @@ public sealed class ReflectionInheritanceTests : UnitTest
         var dog3 = new DogSource { Name = "Rocky", Age = 7, Breed = "Bulldog", IsGoodBoy = true };
 
         // Act - Should use cached mapper after first call
-        var result1 = dog1.AdaptViaReflection<DogDest>();
-        var result2 = dog2.AdaptViaReflection<DogDest>();
-        var result3 = dog3.AdaptViaReflection<DogDest>();
+        var result1 = ReflectionMap<DogDest>.Invoke(dog1);
+        var result2 = ReflectionMap<DogDest>.Invoke(dog2);
+        var result3 = ReflectionMap<DogDest>.Invoke(dog3);
 
         // Assert
         result1.Name.Should().Be("Max");

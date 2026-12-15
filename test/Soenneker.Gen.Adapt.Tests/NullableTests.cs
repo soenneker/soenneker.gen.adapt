@@ -120,7 +120,7 @@ public sealed class NullableTests : UnitTest
     public void Adapt_ListWithAllNulls_ShouldCopy()
     {
         // Arrange
-        var source = new List<string> { null, null, null };
+        var source = new List<string> { null!, null!, null! };
 
         // Act
         var result = source.Adapt<List<string>>();
@@ -138,8 +138,8 @@ public sealed class NullableTests : UnitTest
         var source = new Dictionary<string, string>
         {
             { "key1", "value1" },
-            { "key2", null },
-            { "key3", null }
+            { "key2", null! },
+            { "key3", null! }
         };
 
         // Act

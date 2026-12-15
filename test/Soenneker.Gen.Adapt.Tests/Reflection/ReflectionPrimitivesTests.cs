@@ -34,7 +34,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -84,7 +84,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -110,7 +110,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<NullablePrimitivesDest>();
+        var result = ReflectionMap<NullablePrimitivesDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -138,7 +138,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<NullablePrimitivesDest>();
+        var result = ReflectionMap<NullablePrimitivesDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -168,7 +168,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<MixedNullableDest>();
+        var result = ReflectionMap<MixedNullableDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -194,13 +194,13 @@ public sealed class ReflectionPrimitivesTests : UnitTest
             NullableToNonNullableDecimal = null,
             NonNullableToNullableInt = 400,
             NonNullableToNullableDecimal = 82.28m,
-            NonNullableString = null,
+            NonNullableString = null!,
             NonNullableDateTime = DateTime.MinValue,
             NullableDateTime = null
         };
 
         // Act
-        var result = source.AdaptViaReflection<MixedNullableDest>();
+        var result = ReflectionMap<MixedNullableDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -248,7 +248,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
 
         // Assert
         result.StringValue.Should().Be(source.StringValue);
@@ -263,7 +263,7 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
 
         // Assert
         result.DateTimeValue.Should().Be(DateTime.MaxValue);
@@ -276,8 +276,8 @@ public sealed class ReflectionPrimitivesTests : UnitTest
         var source2 = new ReflectionAllPrimitivesSource { GuidValue = Guid.NewGuid() };
 
         // Act
-        var result1 = source1.AdaptViaReflection<ReflectionAllPrimitivesDest>();
-        var result2 = source2.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var result1 = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source1);
+        var result2 = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source2);
 
         // Assert
         result1.GuidValue.Should().Be(source1.GuidValue);

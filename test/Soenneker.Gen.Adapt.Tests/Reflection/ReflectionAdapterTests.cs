@@ -19,7 +19,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<BasicDest>();
+        var result = ReflectionMap<BasicDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -38,7 +38,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<CustomerDocument>();
+        var result = ReflectionMap<CustomerDocument>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -56,7 +56,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<NestedDest>();
+        var result = ReflectionMap<NestedDest>.Invoke(source);
 
         // Assert - Only Name is copied (string is assignable), Child is not (BasicSource -> BasicDest requires conversion)
         result.Should().NotBeNull();
@@ -72,8 +72,8 @@ public sealed class ReflectionAdapterTests : UnitTest
         var source2 = new BasicSource { Id = "2", Name = "Second", Count = 20 };
 
         // Act - Call twice with same types to test caching
-        var result1 = source1.AdaptViaReflection<BasicDest>();
-        var result2 = source2.AdaptViaReflection<BasicDest>();
+        var result1 = ReflectionMap<BasicDest>.Invoke(source1);
+        var result2 = ReflectionMap<BasicDest>.Invoke(source2);
 
         // Assert
         result1.Id.Should().Be("1");
@@ -95,7 +95,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<PartialMatchDest>();
+        var result = ReflectionMap<PartialMatchDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -110,7 +110,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         BasicSource? source = null;
 
         // Act & Assert
-        Action act = () => source!.AdaptViaReflection<BasicDest>();
+        Action act = () => ReflectionMap<BasicDest>.Invoke(source!);
         act.Should().Throw<ArgumentNullException>();
     }
     [Test]
@@ -124,7 +124,7 @@ public sealed class ReflectionAdapterTests : UnitTest
         };
 
         // Act - Reverse mapping: Document -> Entity
-        var result = source.AdaptViaReflection<CustomerEntity>();
+        var result = ReflectionMap<CustomerEntity>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();

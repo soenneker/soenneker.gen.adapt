@@ -54,7 +54,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ListCollectionsDest>();
+        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -78,7 +78,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ListCollectionsDest>();
+        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -98,7 +98,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ListCollectionsDest>();
+        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -126,7 +126,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ArrayCollectionsDest>();
+        var result = ReflectionMap<ArrayCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -151,7 +151,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ArrayCollectionsDest>();
+        var result = ReflectionMap<ArrayCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -202,7 +202,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<DictionaryCollectionsDest>();
+        var result = ReflectionMap<DictionaryCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -227,7 +227,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<DictionaryCollectionsDest>();
+        var result = ReflectionMap<DictionaryCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -265,7 +265,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<SetCollectionsDest>();
+        var result = ReflectionMap<SetCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -290,7 +290,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<IEnumerableCollectionsDest>();
+        var result = ReflectionMap<IEnumerableCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -306,14 +306,14 @@ public sealed class ReflectionCollectionsTests : UnitTest
         // Arrange
         var source = new ListCollectionsSource
         {
-            IntList = null,
-            StringList = null,
-            DoubleList = null,
-            NestedIntList = null
+            IntList = null!,
+            StringList = null!,
+            DoubleList = null!,
+            NestedIntList = null!
         };
 
         // Act
-        var result = source.AdaptViaReflection<ListCollectionsDest>();
+        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -347,7 +347,7 @@ public sealed class ReflectionCollectionsTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ListCollectionsDest>();
+        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
 
         // Assert
         result.IntList.Count.Should().Be(6);

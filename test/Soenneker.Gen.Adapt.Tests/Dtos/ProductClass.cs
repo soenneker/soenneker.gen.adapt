@@ -4,8 +4,8 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class ProductClass : IProductInterface
 {
-    public string Id { get; set; }
-    public string Name { get; set; }
+    public string Id { get; set; } = default!;
+    public string Name { get; set; } = default!;
     public decimal Price { get; set; }
 }
 

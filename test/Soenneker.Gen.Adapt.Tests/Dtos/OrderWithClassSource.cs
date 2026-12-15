@@ -2,8 +2,8 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class OrderWithClassSource
 {
-    public string OrderId { get; set; }
-    public ProductClass Product { get; set; }
-    public PersonClass Customer { get; set; }
+    public string OrderId { get; set; } = default!;
+    public ProductClass Product { get; set; } = default!;
+    public PersonClass Customer { get; set; } = default!;
 }
 

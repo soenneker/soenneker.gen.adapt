@@ -276,7 +276,7 @@ public sealed class CollectionTests : UnitTest
     public void Adapt_ListWithNullElements_ShouldCopyNulls()
     {
         // Arrange
-        var source = new List<string> { "a", null, "c" };
+        var source = new List<string> { "a", null!, "c" };
 
         // Act
         var result = source.Adapt<List<string>>();

@@ -4,6 +4,6 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class CollectionDest
 {
-    public List<BasicDest> Items { get; set; }
+    public List<BasicDest> Items { get; set; } = default!;
 }
 

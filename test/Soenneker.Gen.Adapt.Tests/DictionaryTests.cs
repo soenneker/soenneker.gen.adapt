@@ -206,7 +206,7 @@ public sealed class DictionaryTests : UnitTest
         var source = new Dictionary<string, string>
         {
             { "key1", "value1" },
-            { "key2", null },
+            { "key2", null! },
             { "key3", "value3" }
         };
 

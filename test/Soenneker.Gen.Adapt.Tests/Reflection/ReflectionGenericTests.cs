@@ -18,7 +18,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteIntWrapperDest>();
+        var result = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -38,7 +38,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteStringWrapperDest>();
+        var result = ReflectionMap<ConcreteStringWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -58,7 +58,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteKeyValueDest>();
+        var result = ReflectionMap<ConcreteKeyValueDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -72,13 +72,13 @@ public sealed class ReflectionGenericTests : UnitTest
         // Arrange
         var source = new ConcreteStringWrapperSource
         {
-            Value = null,
+            Value = null!,
             Name = "Null Value Wrapper",
             IsActive = false
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteStringWrapperDest>();
+        var result = ReflectionMap<ConcreteStringWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -94,11 +94,11 @@ public sealed class ReflectionGenericTests : UnitTest
         {
             Value = 0,
             Name = "Default Int",
-            AdditionalInfo = null
+            AdditionalInfo = null!
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteIntWrapperDest>();
+        var result = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -118,7 +118,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteKeyValueDest>();
+        var result = ReflectionMap<ConcreteKeyValueDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -138,7 +138,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteIntWrapperDest>();
+        var result = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -157,7 +157,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteIntWrapperDest>();
+        var result = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -176,7 +176,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteStringWrapperDest>();
+        var result = ReflectionMap<ConcreteStringWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -195,7 +195,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteStringWrapperDest>();
+        var result = ReflectionMap<ConcreteStringWrapperDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
@@ -210,9 +210,9 @@ public sealed class ReflectionGenericTests : UnitTest
         var source3 = new ConcreteIntWrapperSource { Value = 3, Name = "Three", AdditionalInfo = "Third" };
 
         // Act - Should benefit from mapper caching
-        var result1 = source1.AdaptViaReflection<ConcreteIntWrapperDest>();
-        var result2 = source2.AdaptViaReflection<ConcreteIntWrapperDest>();
-        var result3 = source3.AdaptViaReflection<ConcreteIntWrapperDest>();
+        var result1 = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source1);
+        var result2 = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source2);
+        var result3 = ReflectionMap<ConcreteIntWrapperDest>.Invoke(source3);
 
         // Assert
         result1.Value.Should().Be(1);
@@ -234,7 +234,7 @@ public sealed class ReflectionGenericTests : UnitTest
         };
 
         // Act
-        var result = source.AdaptViaReflection<ConcreteKeyValueDest>();
+        var result = ReflectionMap<ConcreteKeyValueDest>.Invoke(source);
 
         // Assert
         result.Should().NotBeNull();
