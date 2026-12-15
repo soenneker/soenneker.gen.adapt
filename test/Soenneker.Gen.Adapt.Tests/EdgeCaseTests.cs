@@ -236,7 +236,7 @@ public sealed class EdgeCaseTests : UnitTest
             "   ", 
             "🎉", 
             "very long string here with lots of content",
-            null!
+            null
         };
 
         // Act

@@ -61,8 +61,4 @@
         <None Include="Soenneker.Gen.Adapt.targets" Pack="true" PackagePath="build/" />
         <None Include="Soenneker.Gen.Adapt.targets" Pack="true" PackagePath="buildTransitive/" />
     </ItemGroup>
-    <ItemGroup>
-        <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
-        <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
-    </ItemGroup>
 </Project>

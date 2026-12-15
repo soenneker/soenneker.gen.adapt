@@ -81,11 +81,10 @@ public sealed class RuntimePerformanceTests
     {
         int enumerations = 0;
         IEnumerable<int> Values() { enumerations++; yield return 1; }
-        Func<IEnumerable<int>, List<string>> map = GenAdapt.Adapt<List<string>, int>;
-        Action generated = () => map(Values());
+        Action generated = () => Values().Adapt<List<string>, int>();
         generated.Should().Throw<NotSupportedException>();
         enumerations.Should().Be(0);
-        ReflectionMap<List<string>>.Invoke(Values()).Should().Equal("1");
+        Values().AdaptViaReflection<List<string>>().Should().Equal("1");
         enumerations.Should().Be(1);
     }
 
@@ -95,9 +94,9 @@ public sealed class RuntimePerformanceTests
         var input = new RuntimeOnlySource { Id = 7 };
         MapRuntime<RuntimeOnlySource, RuntimeOnlyDestination>(input).Id.Should().Be(7);
         object array = new[] { input, new RuntimeOnlySource { Id = 9 } };
-        ReflectionMap<RuntimeOnlyDestination[]>.Invoke(array).Select(x => x.Id).Should().Equal(7, 9);
+        array.Adapt<RuntimeOnlyDestination[]>().Select(x => x.Id).Should().Equal(7, 9);
         object dictionary = new Dictionary<string, RuntimeOnlySource> { ["first"] = input };
-        ReflectionMap<Dictionary<string, RuntimeOnlyDestination>>.Invoke(dictionary)["first"].Id.Should().Be(7);
+        dictionary.Adapt<Dictionary<string, RuntimeOnlyDestination>>()["first"].Id.Should().Be(7);
         var nested = new RuntimeArraySource { Values = [input] };
         MapRuntime<RuntimeArraySource, RuntimeArrayDestination>(nested).Values[0].Id.Should().Be(7);
     }
@@ -108,15 +107,11 @@ public sealed class RuntimePerformanceTests
         var source = new EnumerableMapSource { Id = 12 };
         Action generated = () => MapKnownSource<RuntimeOnlyDestination>(source);
         generated.Should().Throw<NotSupportedException>();
-        ReflectionMap<RuntimeOnlyDestination>.Invoke(source).Id.Should().Be(12);
+        source.AdaptViaReflection<RuntimeOnlyDestination>().Id.Should().Be(12);
     }
 
-    private static TDestination MapRuntime<TSource, TDestination>(TSource source) where TSource : notnull => ReflectionMap<TDestination>.Invoke(source);
-    private static TDestination MapKnownSource<TDestination>(EnumerableMapSource source)
-    {
-        Func<EnumerableMapSource, TDestination> map = GenAdapt.Adapt<TDestination>;
-        return map(source);
-    }
+    private static TDestination MapRuntime<TSource, TDestination>(TSource source) => source.Adapt<TDestination>();
+    private static TDestination MapKnownSource<TDestination>(EnumerableMapSource source) => source.Adapt<TDestination>();
 }
 
 public sealed class PerformanceSource

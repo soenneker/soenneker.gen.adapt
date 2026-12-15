@@ -4,6 +4,6 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class CollectionSource
 {
-    public List<BasicSource> Items { get; set; } = default!;
+    public List<BasicSource> Items { get; set; }
 }
 

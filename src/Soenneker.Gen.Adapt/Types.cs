@@ -7,7 +7,7 @@ namespace Soenneker.Gen.Adapt;
 
 internal static class Types
 {
-    public static bool IsList(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsList(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "List", TypeArguments.Length: 1 } nt)
@@ -18,7 +18,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIReadOnlyList(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsIReadOnlyList(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "IReadOnlyList", TypeArguments.Length: 1 } nt)
@@ -29,7 +29,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIReadOnlyCollection(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsIReadOnlyCollection(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "IReadOnlyCollection", TypeArguments.Length: 1 } nt)
@@ -40,7 +40,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIEnumerable(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsIEnumerable(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "IEnumerable", TypeArguments.Length: 1 } nt)
@@ -59,7 +59,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsArray(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsArray(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is IArrayTypeSymbol arr)
@@ -70,7 +70,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIList(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsIList(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "IList", TypeArguments.Length: 1 } nt)
@@ -81,7 +81,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsICollection(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsICollection(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "ICollection", TypeArguments.Length: 1 } nt)
@@ -92,7 +92,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsHashSet(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsHashSet(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "HashSet", TypeArguments.Length: 1 } nt)
@@ -103,7 +103,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsISet(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsISet(ITypeSymbol t, out ITypeSymbol? elem)
     {
         elem = null;
         if (t is INamedTypeSymbol { Name: "ISet", TypeArguments.Length: 1 } nt)
@@ -114,7 +114,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsAnyList(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? elem)
+    public static bool IsAnyList(ITypeSymbol t, out ITypeSymbol? elem)
     {
         if (IsList(t, out elem) ||
             IsIReadOnlyList(t, out elem) ||
@@ -152,7 +152,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsDictionary(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? value)
+    public static bool IsDictionary(ITypeSymbol t, out ITypeSymbol? key, out ITypeSymbol? value)
     {
         key = null;
         value = null;
@@ -165,7 +165,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIDictionary(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? value)
+    public static bool IsIDictionary(ITypeSymbol t, out ITypeSymbol? key, out ITypeSymbol? value)
     {
         key = null;
         value = null;
@@ -178,7 +178,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsIReadOnlyDictionary(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? value)
+    public static bool IsIReadOnlyDictionary(ITypeSymbol t, out ITypeSymbol? key, out ITypeSymbol? value)
     {
         key = null;
         value = null;
@@ -191,7 +191,7 @@ internal static class Types
         return false;
     }
 
-    public static bool IsAnyDictionary(ITypeSymbol t, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ITypeSymbol? value)
+    public static bool IsAnyDictionary(ITypeSymbol t, out ITypeSymbol? key, out ITypeSymbol? value)
     {
         return IsDictionary(t, out key, out value) || 
                IsIDictionary(t, out key, out value) || 

@@ -4,5 +4,5 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class ComplexListFacetDestComparison
 {
-    public List<NestedSource> NestedItems { get; set; } = default!;
+    public List<NestedSource> NestedItems { get; set; }
 }

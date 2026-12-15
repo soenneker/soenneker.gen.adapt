@@ -4,10 +4,10 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos.Reflection.Collections;
 
 public class IEnumerableCollectionsDest
 {
-    public IEnumerable<int> IntEnumerable { get; set; } = default!;
-    public ICollection<string> StringCollection { get; set; } = default!;
-    public IList<double> DoubleList { get; set; } = default!;
-    public IReadOnlyList<int> ReadOnlyIntList { get; set; } = default!;
-    public IReadOnlyCollection<string> ReadOnlyStringCollection { get; set; } = default!;
+    public IEnumerable<int> IntEnumerable { get; set; }
+    public ICollection<string> StringCollection { get; set; }
+    public IList<double> DoubleList { get; set; }
+    public IReadOnlyList<int> ReadOnlyIntList { get; set; }
+    public IReadOnlyCollection<string> ReadOnlyStringCollection { get; set; }
 }
 

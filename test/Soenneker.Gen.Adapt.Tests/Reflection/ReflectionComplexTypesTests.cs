@@ -24,7 +24,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<NestedObjectDest>.Invoke(source);
+        var result = source.AdaptViaReflection<NestedObjectDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -39,11 +39,11 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         var source = new NestedObjectSource
         {
             Name = "Parent Only",
-            Inner = null!
+            Inner = null
         };
 
         // Act
-        var result = ReflectionMap<NestedObjectDest>.Invoke(source);
+        var result = source.AdaptViaReflection<NestedObjectDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -73,7 +73,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<DeepNestedDest>.Invoke(source);
+        var result = source.AdaptViaReflection<DeepNestedDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -107,7 +107,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ComplexWithCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ComplexWithCollectionsDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -137,7 +137,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ComplexWithCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ComplexWithCollectionsDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -154,13 +154,13 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         var source = new ComplexWithCollectionsSource
         {
             Name = "Null Collections",
-            Tags = null!,
-            Counts = null!,
-            Children = null!
+            Tags = null,
+            Counts = null,
+            Children = null
         };
 
         // Act
-        var result = ReflectionMap<ComplexWithCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ComplexWithCollectionsDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -180,7 +180,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<CircularReferenceDest>.Invoke(source);
+        var result = source.AdaptViaReflection<CircularReferenceDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -199,7 +199,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<InnerObjectDest>.Invoke(source);
+        var result = source.AdaptViaReflection<InnerObjectDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -217,7 +217,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<Level1Dest>.Invoke(source);
+        var result = source.AdaptViaReflection<Level1Dest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -234,7 +234,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<Level3Dest>.Invoke(source);
+        var result = source.AdaptViaReflection<Level3Dest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -253,7 +253,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ChildItemDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ChildItemDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -277,7 +277,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         }
 
         // Act
-        var result = ReflectionMap<ComplexWithCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ComplexWithCollectionsDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -301,7 +301,7 @@ public sealed class ReflectionComplexTypesTests : UnitTest
         }
 
         // Act
-        var result = ReflectionMap<ComplexWithCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ComplexWithCollectionsDest>();
 
         // Assert
         result.Should().NotBeNull();

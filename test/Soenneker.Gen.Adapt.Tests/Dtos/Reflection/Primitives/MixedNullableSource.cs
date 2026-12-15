@@ -10,7 +10,7 @@ public class MixedNullableSource
     public decimal? NullableToNonNullableDecimal { get; set; }
     public int NonNullableToNullableInt { get; set; }
     public decimal NonNullableToNullableDecimal { get; set; }
-    public string NonNullableString { get; set; } = default!;
+    public string NonNullableString { get; set; }
     public DateTime NonNullableDateTime { get; set; }
     public DateTime? NullableDateTime { get; set; }
 }

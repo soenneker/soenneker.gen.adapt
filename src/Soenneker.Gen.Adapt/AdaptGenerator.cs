@@ -463,7 +463,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                             else
                             {
                                 string? methodReturnType = ResolveMethodReturnType(methodExpression);
-                                if (methodReturnType is { Length: > 0 })
+                                if (!string.IsNullOrEmpty(methodReturnType))
                                 {
                                     typeName = MaybeUnwrapAwaitable(methodReturnType);
                                 }
@@ -792,7 +792,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
             void AddPair(string? srcType, string dstType)
             {
-                if (srcType is null || srcType.Length == 0 || IsKeyword(srcType))
+                if (string.IsNullOrEmpty(srcType) || IsKeyword(srcType))
                     return;
 
                 var pairKey = $"{srcType}|{dstType}";
@@ -823,7 +823,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
             else
             {
                 string? declaration = ResolveDeclarationType(expression, adaptLineNumber, adaptCharIndex);
-                if (declaration is { Length: > 0 })
+                if (!string.IsNullOrEmpty(declaration))
                 {
                     sourceType = MaybeUnwrapAwaitable(declaration);
                 }
@@ -835,7 +835,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                     string? baseTypeName = ResolveDeclarationType(varName, adaptLineNumber, adaptCharIndex);
                     baseTypeName ??= ResolveAssignedInvocationType(varName, adaptCharIndex);
 
-                    if (baseTypeName is { Length: > 0 })
+                    if (!string.IsNullOrEmpty(baseTypeName))
                     {
                         baseTypeName = MaybeUnwrapAwaitable(baseTypeName);
 

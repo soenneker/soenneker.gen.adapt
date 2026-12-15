@@ -17,7 +17,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         ReflectionAllPrimitivesSource? source = null;
 
         // Act & Assert
-        Action act = () => ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source!);
+        Action act = () => source!.AdaptViaReflection<ReflectionAllPrimitivesDest>();
         act.Should().Throw<ArgumentNullException>();
     }
     [Test]
@@ -27,7 +27,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         var source = new BasicSource();
 
         // Act
-        var result = ReflectionMap<BasicDest>.Invoke(source);
+        var result = source.AdaptViaReflection<BasicDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -44,7 +44,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<BasicSource>.Invoke(source);
+        var result = source.AdaptViaReflection<BasicSource>();
 
         // Assert
         result.Should().NotBeNull();
@@ -65,7 +65,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<PartialMatchDest>.Invoke(source);
+        var result = source.AdaptViaReflection<PartialMatchDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -84,7 +84,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<BasicDest>.Invoke(source);
+        var result = source.AdaptViaReflection<BasicDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -112,7 +112,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.ByteValue.Should().Be(byte.MaxValue);
@@ -138,7 +138,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         float.IsNaN(result.FloatValue).Should().BeTrue();
@@ -154,7 +154,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.GuidValue.Should().Be(Guid.Empty);
@@ -170,7 +170,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.DateTimeValue.Should().Be(utcNow);
@@ -187,7 +187,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.StringValue.Should().Be(veryLongString);
@@ -203,7 +203,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.StringValue.Should().Be(source.StringValue);
@@ -218,7 +218,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.StringValue.Should().Be(source.StringValue);
@@ -232,15 +232,15 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
             StringList =
             [
                 "one",
-                null!,
+                null,
                 "three",
-                null!,
+                null,
                 "five"
             ]
         };
 
         // Act
-        var result = ReflectionMap<ListCollectionsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ListCollectionsDest>();
 
         // Assert
         result.StringList.Should().NotBeNull();
@@ -260,7 +260,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<CircularReferenceDest>.Invoke(source);
+        var result = source.AdaptViaReflection<CircularReferenceDest>();
 
         // Assert
         result.Should().NotBeNull();
@@ -294,7 +294,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert - All 18 properties should be mapped
         result.Should().NotBeNull();
@@ -332,9 +332,9 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         var nestedSource = new NestedObjectSource { Name = "Nested" };
 
         // Act - Different type pairs should each cache their own mappers
-        var primitiveResult = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(primitiveSource);
-        var listResult = ReflectionMap<ListCollectionsDest>.Invoke(listSource);
-        var nestedResult = ReflectionMap<NestedObjectDest>.Invoke(nestedSource);
+        var primitiveResult = primitiveSource.AdaptViaReflection<ReflectionAllPrimitivesDest>();
+        var listResult = listSource.AdaptViaReflection<ListCollectionsDest>();
+        var nestedResult = nestedSource.AdaptViaReflection<NestedObjectDest>();
 
         // Assert
         primitiveResult.IntValue.Should().Be(100);
@@ -351,7 +351,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.TimeSpanValue.Should().Be(TimeSpan.MaxValue);
@@ -366,7 +366,7 @@ public sealed class ReflectionEdgeCasesTests : UnitTest
         };
 
         // Act
-        var result = ReflectionMap<ReflectionAllPrimitivesDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReflectionAllPrimitivesDest>();
 
         // Assert
         result.CharValue.Should().Be('\0');

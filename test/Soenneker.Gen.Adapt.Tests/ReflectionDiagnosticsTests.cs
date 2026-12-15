@@ -20,7 +20,7 @@ public sealed class ReflectionDiagnosticsTests : UnitTest
         var source = new DiagnosticTestSource { Name = "test", Value = 42 };
         
         // The reflection fallback should fail for types without parameterless constructors
-        Action act = () => ReflectionMap<NoParameterlessCtorDest>.Invoke(source);
+        Action act = () => source.AdaptViaReflection<NoParameterlessCtorDest>();
         
         // The reflection fallback should fail for types without parameterless constructors
         act.Should().Throw<MissingMethodException>()
@@ -32,7 +32,7 @@ public sealed class ReflectionDiagnosticsTests : UnitTest
         var source = new DiagnosticTestSource { Name = "test", Value = 42 };
         
         // The reflection fallback should fail for interfaces
-        Action act = () => ReflectionMap<IInterfaceDest>.Invoke(source);
+        Action act = () => source.AdaptViaReflection<IInterfaceDest>();
         
         // The reflection fallback should fail for interfaces
         act.Should().Throw<MissingMethodException>()
@@ -45,7 +45,7 @@ public sealed class ReflectionDiagnosticsTests : UnitTest
         
         // This should work with reflection fallback even though no properties match
         // The reflection adapter will create an instance with default values
-        var result = ReflectionMap<NoMatchingPropsDest>.Invoke(source);
+        var result = source.AdaptViaReflection<NoMatchingPropsDest>();
         
         // The result should be created but with default values since no properties match
         result.Should().NotBeNull();
@@ -59,7 +59,7 @@ public sealed class ReflectionDiagnosticsTests : UnitTest
         
         // This should work with reflection fallback even though properties are read-only
         // The reflection adapter will create an instance with default values
-        var result = ReflectionMap<ReadOnlyDest>.Invoke(source);
+        var result = source.AdaptViaReflection<ReadOnlyDest>();
         
         // The result should be created but with default values since properties are read-only
         result.Should().NotBeNull();

@@ -173,8 +173,8 @@ public sealed class ConcurrencyTests : UnitTest
         var dict = new Dictionary<string, int> { { "a", 1 } };
 
         // Act
-        List<int>? listResult = null;
-        Dictionary<string, int>? dictResult = null;
+        List<int> listResult = null;
+        Dictionary<string, int> dictResult = null;
         
         Parallel.Invoke(
             () => listResult = list.Adapt<List<int>>(),
@@ -183,7 +183,7 @@ public sealed class ConcurrencyTests : UnitTest
 
         // Assert
         listResult.Should().BeEquivalentTo([1, 2, 3]);
-        (dictResult ?? throw new System.InvalidOperationException("Dictionary mapping failed"))["a"].Should().Be(1);
+        dictResult["a"].Should().Be(1);
     }
     [Test]
     public void Adapt_RecursiveBackAndForth_100Times_ShouldPreserveData()

@@ -17,7 +17,7 @@ public class ReflectionAllPrimitivesDest
     public float FloatValue { get; set; }
     public double DoubleValue { get; set; }
     public decimal DecimalValue { get; set; }
-    public string StringValue { get; set; } = default!;
+    public string StringValue { get; set; }
     public DateTime DateTimeValue { get; set; }
     public DateTimeOffset DateTimeOffsetValue { get; set; }
     public TimeSpan TimeSpanValue { get; set; }

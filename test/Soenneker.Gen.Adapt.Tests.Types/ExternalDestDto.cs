@@ -2,6 +2,6 @@ namespace Soenneker.Gen.Adapt.Tests.Types;
 
 public class ExternalDestDto
 {
-    public string Id { get; set; } = default!;
+    public string Id { get; set; }
 }
 

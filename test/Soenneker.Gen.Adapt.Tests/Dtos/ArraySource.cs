@@ -4,8 +4,8 @@ namespace Soenneker.Gen.Adapt.Tests.Dtos;
 
 public class ArraySource
 {
-    public string[] Names { get; set; } = default!;
-    public int[] Numbers { get; set; } = default!;
-    public IPersonInterface[] People { get; set; } = default!;
+    public string[] Names { get; set; }
+    public int[] Numbers { get; set; }
+    public IPersonInterface[] People { get; set; }
 }
 
