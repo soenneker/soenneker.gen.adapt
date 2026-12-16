@@ -29,7 +29,7 @@
         <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2702" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.760" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.352" />
-        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1511" />
+        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1512" />
         <PackageReference Include="TUnit" Version="1.95.0" />
     </ItemGroup>
 
