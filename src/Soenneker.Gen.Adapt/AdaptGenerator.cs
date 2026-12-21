@@ -67,7 +67,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         new(@"\(\s*await\s+([^\)]*?)\s*\)\s*\.\s*Adapt\s*<([^>]+)>", RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex _broadAdaptRegex =
-        new(@"([^\n;]*?)\s*\.\s*Adapt\s*<([^>]+)>", RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        new(@"\.\s*Adapt\s*<([^>]+)>", RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly string[] _awaitablePrefixes =
     [
@@ -95,6 +95,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
     private static readonly ConcurrentDictionary<string, Regex> _fieldLookupRegexCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, Regex> _methodLookupRegexCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, Regex> _asyncMethodLookupRegexCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, Regex> _assignmentLookupRegexCache = new(StringComparer.Ordinal);
     private const int _dynamicRegexCacheLimit = 256;
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -151,6 +152,15 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         if (content.IndexOf("Adapt", StringComparison.Ordinal) < 0 &&
             !(content.Contains("List<ExternalSourceDto>") && content.Contains("List<ExternalDestDto>")))
             return ImmutableArray<string>.Empty;
+
+        string contentWithoutComments = content.IndexOf("//", StringComparison.Ordinal) < 0
+            ? content
+            : _lineCommentRegex.Replace(content, static match => new string(' ', match.Length));
+
+        if (!_broadAdaptRegex.IsMatch(contentWithoutComments))
+            return content.Contains("List<ExternalSourceDto>") && content.Contains("List<ExternalDestDto>")
+                ? ImmutableArray.Create("List<ExternalSourceDto>|List<ExternalDestDto>")
+                : ImmutableArray<string>.Empty;
 
         ImmutableArray<string>.Builder results = ImmutableArray.CreateBuilder<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -230,7 +240,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
         static string RemoveInvocationArguments(string expr)
         {
-            if (string.IsNullOrWhiteSpace(expr))
+            if (string.IsNullOrWhiteSpace(expr) || expr.IndexOf('(') < 0)
                 return expr;
 
             var sb = new System.Text.StringBuilder(expr.Length);
@@ -310,6 +320,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         {
             lineStartPositions[i] = runningOffset;
             runningOffset += lines[i].Length;
+            lines[i] = lines[i].TrimEnd('\r');
             if (runningOffset < content.Length && content[runningOffset] == '\n')
             {
                 runningOffset++;
@@ -364,8 +375,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
         for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
-            string rawLine = lines[lineIndex];
-            string line = rawLine.TrimEnd('\r');
+            string line = lines[lineIndex];
             string trimmed = line.Trim();
             // Skip markup, comments, etc.
             if (trimmed.StartsWith("<", StringComparison.Ordinal) || trimmed.StartsWith("//", StringComparison.Ordinal) ||
@@ -417,13 +427,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 {
                     // Look for "new TypeName" on the right side (may span lines)
                     // Combine this line with next few lines for multi-line initializers
-                    string multiLine = line;
-                    for (int j = lineIndex + 1; j < lines.Length && j < lineIndex + 5; j++)
-                    {
-                        multiLine += " " + lines[j].TrimEnd('\r');
-                    }
+                    string multiLine = string.Join(" ", lines, lineIndex, Math.Min(5, lines.Length - lineIndex));
 
-                    // First try to find "new TypeName" pattern
                     Match rhsMatch = _assignmentNewRegex.Match(multiLine);
                     if (rhsMatch.Success)
                     {
@@ -432,8 +437,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                     else
                     {
                         // Try to find Adapt calls: "var x = source.Adapt<DestType>()"
-                        Match adaptMatch = _assignmentAdaptRegex.Match(multiLine);
-                        if (adaptMatch.Success)
+                        if (_assignmentAdaptRegex.IsMatch(multiLine))
                         {
                             // For Adapt calls, we'll handle this in the second pass
                             // For now, just store the variable name and continue
@@ -647,9 +651,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
             if (string.IsNullOrWhiteSpace(varName))
                 return null;
 
-            var assignmentRegex = new Regex(
-                $@"\bvar\s+{Regex.Escape(varName)}\s*=\s*(?:await\s+)?([a-zA-Z_][a-zA-Z0-9_\.]*)\s*\(",
-                RegexOptions.Compiled | RegexOptions.CultureInvariant);
+            Regex assignmentRegex = GetOrCreateBounded(_assignmentLookupRegexCache, varName, static name =>
+                new Regex($@"\bvar\s+{Regex.Escape(name)}\s*=\s*(?:await\s+)?([a-zA-Z_][a-zA-Z0-9_\.]*)\s*\(",
+                    RegexOptions.CultureInvariant));
 
             MatchCollection assignmentMatches = assignmentRegex.Matches(content);
             Match? candidate = null;
@@ -681,13 +685,12 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         }
 
         // Pass 2: Find all .Adapt<DestType>() calls (but skip comments)
-        // First, remove all comment lines to avoid false matches
-        string contentWithoutComments = _lineCommentRegex.Replace(content, match => new string(' ', match.Length));
 
         // Find all .Adapt<>() calls - match the whole pattern
         // This handles: variable.Adapt<>, new Type().Adapt<>, method().Adapt<>, obj.Property.Adapt<>
         var adaptCalls = new List<(string expression, string destType, int adaptPosition)>();
 
+        var primaryCalls = new Dictionary<int, int>();
         MatchCollection matches = _adaptCallRegex.Matches(contentWithoutComments);
 
         foreach (Match match in matches)
@@ -701,15 +704,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
                 if (!string.IsNullOrEmpty(destType) && !string.IsNullOrEmpty(expression))
                 {
-                    int searchCount = System.Math.Min(contentWithoutComments.Length - match.Index, match.Length + 64);
-                    int adaptPos = searchCount > 0
-                        ? contentWithoutComments.IndexOf(".Adapt", match.Index, searchCount)
-                        : -1;
-                    if (adaptPos < 0)
-                    {
-                        adaptPos = contentWithoutComments.IndexOf(".Adapt", match.Index);
-                    }
-
+                    int adaptPos = expressionAdaptPos;
                     if (adaptPos >= 0)
                     {
                         int anglePos = contentWithoutComments.IndexOf('<', adaptPos);
@@ -723,6 +718,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                         }
                     }
 
+                    if (adaptPos >= 0 && !string.IsNullOrWhiteSpace(extractedExpression))
+                        primaryCalls[adaptPos] = adaptCalls.Count;
                     adaptCalls.Add((expression, destType, adaptPos));
                 }
             }
@@ -746,27 +743,40 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         }
 
         // Broad fallback: capture any "expr.Adapt<T>()" on a single logical line
-        MatchCollection broadMatches = _broadAdaptRegex.Matches(contentWithoutComments);
-        foreach (Match match in broadMatches)
+        int previousEnd = 0;
+        for (Match match = _broadAdaptRegex.Match(contentWithoutComments); match.Success; match = match.NextMatch())
         {
-            if (match.Groups.Count >= 3)
+            // Work backwards only at an actual call. Whitespace before the dot can span lines.
+            int start = match.Index;
+            while (start > previousEnd && char.IsWhiteSpace(contentWithoutComments[start - 1]))
+                start--;
+            while (start > previousEnd && contentWithoutComments[start - 1] is not ('\n' or ';'))
+                start--;
+            previousEnd = match.Index + match.Length;
+
+            int broadAdaptPos = contentWithoutComments.IndexOf(AdaptToken, start);
+            string destType = match.Groups[1].Value.Trim();
+            bool known = primaryCalls.TryGetValue(broadAdaptPos, out int primaryIndex);
+            if (known && adaptCalls[primaryIndex].destType == destType)
+                continue;
+
+            string rawExpr = contentWithoutComments.Substring(start, match.Index - start).Trim();
+            if (rawExpr.EndsWith("TypeAdapter") || rawExpr.Contains("Mapster.TypeAdapter"))
+                continue;
+
+            string expression;
+            if (known)
             {
-                string rawExpr = match.Groups[1].Value.Trim();
-                // Skip static TypeAdapter calls
-                if (rawExpr.EndsWith("TypeAdapter") || rawExpr.Contains("Mapster.TypeAdapter"))
-                    continue;
-
-                int broadAdaptPos = contentWithoutComments.IndexOf(AdaptToken, match.Index);
-                string extractedExpression = broadAdaptPos >= 0 ? ExtractExpressionBeforeAdapt(contentWithoutComments, broadAdaptPos) : string.Empty;
-                string expression = NormalizeExpression(!string.IsNullOrWhiteSpace(extractedExpression) ? extractedExpression : rawExpr);
-                string destType = match.Groups[2].Value.Trim();
-
-                if (!string.IsNullOrEmpty(destType) && !string.IsNullOrEmpty(expression))
-                {
-                    int adaptPos = contentWithoutComments.IndexOf(AdaptToken, match.Index);
-                    adaptCalls.Add((expression, destType, adaptPos));
-                }
+                expression = adaptCalls[primaryIndex].expression;
             }
+            else
+            {
+                string extracted = broadAdaptPos >= 0 ? ExtractExpressionBeforeAdapt(contentWithoutComments, broadAdaptPos) : string.Empty;
+                expression = NormalizeExpression(!string.IsNullOrWhiteSpace(extracted) ? extracted : rawExpr);
+            }
+
+            if (!string.IsNullOrEmpty(destType) && !string.IsNullOrEmpty(expression))
+                adaptCalls.Add((expression, destType, broadAdaptPos));
         }
 
         // Now match adapt calls to declarations
@@ -776,19 +786,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 continue;
 
             bool hasLocation = adaptPosition >= 0 && adaptPosition < content.Length;
-            var locationSuffix = string.Empty;
-            var adaptLineNumber = int.MaxValue;
             int adaptCharIndex = adaptPosition >= 0 ? adaptPosition : int.MaxValue;
-
-            if (hasLocation)
-            {
-                int spanLength = Math.Min(content.Length - adaptPosition, AdaptToken.Length);
-                TextSpan span = new(adaptPosition, spanLength);
-                LinePosition startPos = sourceText.Lines.GetLinePosition(span.Start);
-                LinePosition endPos = sourceText.Lines.GetLinePosition(span.End);
-                adaptLineNumber = startPos.Line;
-                locationSuffix = $"|{path}|{span.Start}|{span.Length}|{startPos.Line}|{startPos.Character}|{endPos.Line}|{endPos.Character}";
-            }
+            int adaptLineNumber = hasLocation ? sourceText.Lines.GetLinePosition(adaptPosition).Line : int.MaxValue;
 
             void AddPair(string? srcType, string dstType)
             {
@@ -799,7 +798,16 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 if (!seen.Add(pairKey))
                     return;
 
-                results.Add(hasLocation ? $"{pairKey}{locationSuffix}" : pairKey);
+                if (!hasLocation)
+                {
+                    results.Add(pairKey);
+                    return;
+                }
+
+                TextSpan span = new(adaptPosition, Math.Min(content.Length - adaptPosition, AdaptToken.Length));
+                LinePosition startPos = sourceText.Lines.GetLinePosition(span.Start);
+                LinePosition endPos = sourceText.Lines.GetLinePosition(span.End);
+                results.Add($"{pairKey}|{path}|{span.Start}|{span.Length}|{startPos.Line}|{startPos.Character}|{endPos.Line}|{endPos.Character}");
             }
 
             // Try to resolve source type
@@ -829,8 +837,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 }
                 else if (expression.Contains("."))
                 {
-                    string[] parts = expression.Split('.');
-                    string varName = parts[0];
+                    int firstDot = expression.IndexOf('.');
+                    string varName = expression.Substring(0, firstDot);
 
                     string? baseTypeName = ResolveDeclarationType(varName, adaptLineNumber, adaptCharIndex);
                     baseTypeName ??= ResolveAssignedInvocationType(varName, adaptCharIndex);
@@ -842,9 +850,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                         // We know the base type, need to find the property type
                         // For nested properties, we'd need to look up the property type
                         // For now, try to find property declarations in nested classes
-                        if (parts.Length == 2)
+                        if (expression.IndexOf('.', firstDot + 1) < 0)
                         {
-                            string propertyName = parts[1];
+                            string propertyName = expression.Substring(firstDot + 1);
                             // Look for "TypeName PropertyName { get; set; }"
                             Regex propertyLookup = GetPropertyLookupRegex(propertyName);
                             Match propMatch = propertyLookup.Match(content);
@@ -857,19 +865,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                                 sourceType = baseTypeName + "." + propertyName;
                             }
                         }
-                        else if (parts.Length > 2)
+                        else
                         {
-                            var pathBuilder = new System.Text.StringBuilder(baseTypeName.Length + expression.Length);
-                            pathBuilder.Append(baseTypeName);
-
-                            for (var i = 1; i < parts.Length - 1; i++)
-                            {
-                                pathBuilder.Append('.');
-                                pathBuilder.Append(parts[i]);
-                            }
-                            pathBuilder.Append('.');
-                            pathBuilder.Append(parts[parts.Length - 1]);
-                            sourceType = pathBuilder.ToString();
+                            sourceType = baseTypeName + expression.Substring(firstDot);
                         }
                     }
                 }
@@ -893,8 +891,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 if (string.IsNullOrEmpty(sourceType))
                 {
                     // Extract the element type from List<ElementType>
-                    string destElement = destType.Substring(5); // Remove "List<"
-                    destElement = destElement.Substring(0, destElement.Length - 1); // Remove ">"
+                    string destElement = destType.Substring(5, destType.Length - 6);
 
                     // Infer that source might be List<SourceElement> where SourceElement maps to destElement
                     // This is a heuristic but works for common cases like List<SourceDto> -> List<DestDto>
@@ -902,12 +899,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                     string sourceElement = destElement.Replace("Dest", "Source").Replace("Response", "Request");
                     if (sourceElement != destElement)
                     {
-                        sourceType = $"List<{sourceElement}>";
+                        AddPair($"List<{sourceElement}>", destType);
                     }
                 }
-
-                // Always add List mappings if we have a sourceType
-                AddPair(sourceType, destType);
             }
             else
             {
@@ -951,34 +945,45 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         return results.ToImmutable();
     }
 
+    private static readonly Regex _newPattern = new(@"(new\s+[a-zA-Z_][\w<>,]*?\s*\([^)]*\))\s*$", RegexOptions.CultureInvariant);
+    private static readonly Regex _awaitedMemberPattern = new(@"(\(\s*await\s+.+?\)\s*(?:(?:\?\.|\.)[a-zA-Z_][\w]*(?:\([^)]*\))?)*[?!]?)\s*$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex _identPattern = new(@"([a-zA-Z_][\w]*(?:\([^)]*\))?(?:(?:\?\.|\.)[a-zA-Z_][\w]*(?:\([^)]*\))?)*[?!]?)\s*$", RegexOptions.CultureInvariant);
+
     private static string ExtractExpressionBeforeAdapt(string content, int adaptPos)
     {
         // Look backwards from adaptPos to find the complete expression
         // We need to handle: new Type(), variable, obj.Property, method()
 
         int searchStart = adaptPos > 200 ? adaptPos - 200 : 0;
-        string segment = content.Substring(searchStart, adaptPos - searchStart);
+
+        // A standalone ASCII identifier needs no regex search through earlier statements.
+        int end = adaptPos;
+        while (end > searchStart && char.IsWhiteSpace(content[end - 1]))
+            end--;
+        int start = end;
+        while (start > searchStart && content[start - 1] is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_')
+            start--;
+        if (start < end && content[start] is not (>= '0' and <= '9') &&
+            (start == searchStart || content[start - 1] is ' ' or '\t' or '\r' or '\n' or '=' or ';' or '(' or '{' or ',' or ':'))
+            return content.Substring(start, end - start);
 
         // Try to match patterns from end backwards
         // Pattern 1: new TypeName(...).Adapt
-        var newPattern = @"(new\s+[a-zA-Z_][\w<>,]*?\s*\([^)]*\))\s*$";
-        Match newMatch = Regex.Match(segment, newPattern);
+        Match newMatch = _newPattern.Match(content, searchStart, adaptPos - searchStart);
         if (newMatch.Success)
         {
             return newMatch.Groups[1].Value.Trim();
         }
 
         // Pattern 2: (await service.Get()).Value.Adapt
-        var awaitedMemberPattern = @"(\(\s*await\s+.+?\)\s*(?:(?:\?\.|\.)[a-zA-Z_][\w]*(?:\([^)]*\))?)*[?!]?)\s*$";
-        Match awaitedMemberMatch = Regex.Match(segment, awaitedMemberPattern, RegexOptions.Singleline);
+        Match awaitedMemberMatch = _awaitedMemberPattern.Match(content, searchStart, adaptPos - searchStart);
         if (awaitedMemberMatch.Success)
         {
             return awaitedMemberMatch.Groups[1].Value.Trim();
         }
 
         // Pattern 2: identifier (variable, property access, method call)
-        var identPattern = @"([a-zA-Z_][\w]*(?:\([^)]*\))?(?:(?:\?\.|\.)[a-zA-Z_][\w]*(?:\([^)]*\))?)*[?!]?)\s*$";
-        Match identMatch = Regex.Match(segment, identPattern);
+        Match identMatch = _identPattern.Match(content, searchStart, adaptPos - searchStart);
         if (identMatch.Success)
         {
             return identMatch.Groups[1].Value.Trim();
