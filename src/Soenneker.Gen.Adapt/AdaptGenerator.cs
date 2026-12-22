@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Soenneker.Gen.Adapt.Emitters;
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -311,22 +312,6 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
         var declarations = new Dictionary<string, List<DeclarationInfo>>(StringComparer.Ordinal); // varName -> declaration list
 
-        // Pass 1: Extract all type declarations
-        // Use simpler approach: find all variable/field declarations and extract their types manually
-        string[] lines = content.Split('\n');
-        var lineStartPositions = new int[lines.Length];
-        var runningOffset = 0;
-        for (var i = 0; i < lines.Length; i++)
-        {
-            lineStartPositions[i] = runningOffset;
-            runningOffset += lines[i].Length;
-            lines[i] = lines[i].TrimEnd('\r');
-            if (runningOffset < content.Length && content[runningOffset] == '\n')
-            {
-                runningOffset++;
-            }
-        }
-
         void AddDeclaration(string name, string typeName, int lineIndex, int position)
         {
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(typeName))
@@ -351,8 +336,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
             list.Add(new DeclarationInfo(typeName, lineIndex, position));
         }
 
-        MatchCollection injectMatches = _injectDeclarationRegex.Matches(content);
-        foreach (Match injectMatch in injectMatches)
+        for (Match injectMatch = MatchIfPresent(_injectDeclarationRegex, content, "@inject"); injectMatch.Success; injectMatch = injectMatch.NextMatch())
         {
             if (injectMatch.Groups.Count < 3)
                 continue;
@@ -373,31 +357,45 @@ public sealed class AdaptGenerator : IIncrementalGenerator
             }
         }
 
-        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        // All four declaration patterns require an assignment. Keep absolute source offsets
+        // so regex captures can be used directly without allocating trimmed line strings.
+        int nextLineStart = 0;
+        for (int lineIndex = 0; nextLineStart < content.Length; lineIndex++)
         {
-            string line = lines[lineIndex];
-            string trimmed = line.Trim();
-            // Skip markup, comments, etc.
-            if (trimmed.StartsWith("<", StringComparison.Ordinal) || trimmed.StartsWith("//", StringComparison.Ordinal) ||
-                (trimmed.StartsWith("@", StringComparison.Ordinal) && !trimmed.StartsWith("@code", StringComparison.Ordinal)))
+            int lineStart = nextLineStart;
+            int lineEnd = content.IndexOf('\n', lineStart);
+            if (lineEnd < 0)
+                lineEnd = content.Length;
+            nextLineStart = lineEnd + 1;
+
+            if (content.IndexOf('=', lineStart, lineEnd - lineStart) < 0)
                 continue;
 
-            Match match = _declWithModifiersGenericRegex.Match(trimmed);
+            int start = lineStart;
+            while (start < lineEnd && char.IsWhiteSpace(content[start]))
+                start++;
+            while (lineEnd > start && char.IsWhiteSpace(content[lineEnd - 1]))
+                lineEnd--;
+
+            int length = lineEnd - start;
+            if (content[start] == '<' || (content[start] == '/' && length >= 2 && content[start + 1] == '/') ||
+                (content[start] == '@' && (length < 5 || string.CompareOrdinal(content, start, "@code", 0, 5) != 0)))
+                continue;
+
+            Match match = _declWithModifiersGenericRegex.Match(content, start, length);
             if (!match.Success)
-            {
-                match = _declWithModifiersRegex.Match(trimmed);
-            }
+                match = _declWithModifiersRegex.Match(content, start, length);
 
             var isVarDeclaration = false;
             if (!match.Success)
             {
-                match = _varDeclarationRegex.Match(trimmed);
+                match = _varDeclarationRegex.Match(content, start, length);
                 isVarDeclaration = match.Success;
             }
 
             if (!match.Success)
             {
-                match = _nullableDeclarationRegex.Match(trimmed);
+                match = _nullableDeclarationRegex.Match(content, start, length);
             }
 
             if (match is { Success: true })
@@ -425,11 +423,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 // Handle "var" declarations - infer type from right-hand side
                 if (typeName == "var")
                 {
-                    // Look for "new TypeName" on the right side (may span lines)
-                    // Combine this line with next few lines for multi-line initializers
-                    string multiLine = string.Join(" ", lines, lineIndex, Math.Min(5, lines.Length - lineIndex));
-
-                    Match rhsMatch = _assignmentNewRegex.Match(multiLine);
+                    string multiLine = ReadInitializerWindow(content, lineStart);
+                    Match rhsMatch = MatchIfPresent(_assignmentNewRegex, multiLine, "new");
                     if (rhsMatch.Success)
                     {
                         typeName = rhsMatch.Groups[1].Value.Trim();
@@ -453,7 +448,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                             {
                                 string receiverName = methodExpression.Substring(0, dotIndex);
                                 string methodName = methodExpression.Substring(dotIndex + 1);
-                                string? receiverType = ResolveDeclarationType(receiverName, lineIndex, lineStartPositions[lineIndex]);
+                                string? receiverType = ResolveDeclarationType(receiverName, lineIndex, lineStart);
 
                                 if (!string.IsNullOrEmpty(receiverType))
                                 {
@@ -492,15 +487,9 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
                 typeName = typeName.Replace("?", "");
 
-                int trimmedOffset = line.IndexOf(trimmed, StringComparison.Ordinal);
-                if (trimmedOffset < 0)
-                {
-                    trimmedOffset = 0;
-                }
-
                 int nameGroupIndex = isVarDeclaration ? 1 : 2;
                 Group nameGroup = match.Groups[nameGroupIndex];
-                int declarationPosition = lineStartPositions[lineIndex] + trimmedOffset + nameGroup.Index;
+                int declarationPosition = nameGroup.Index;
 
                 if (!string.IsNullOrEmpty(typeName) && !IsKeyword(typeName))
                 {
@@ -510,8 +499,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         }
 
         // Pass 1a: Extract auto-property declarations (including component parameters)
-        MatchCollection propertyMatches = _propertyDeclarationRegex.Matches(content);
-        foreach (Match propertyMatch in propertyMatches)
+        for (Match propertyMatch = MatchIfPresent(_propertyDeclarationRegex, content, "get"); propertyMatch.Success; propertyMatch = propertyMatch.NextMatch())
         {
             if (propertyMatch.Groups.Count >= 3)
             {
@@ -541,8 +529,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
 
         // Pass 1.5: Find method parameters
         // Look for method declarations like "Type MethodName(ParamType paramName)"
-        MatchCollection methodMatches = _methodParameterBlockRegex.Matches(content);
-        foreach (Match methodMatch in methodMatches)
+        for (Match methodMatch = _methodParameterBlockRegex.Match(content); methodMatch.Success; methodMatch = methodMatch.NextMatch())
         {
             if (methodMatch.Groups.Count >= 2)
             {
@@ -655,10 +642,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
                 new Regex($@"\bvar\s+{Regex.Escape(name)}\s*=\s*(?:await\s+)?([a-zA-Z_][a-zA-Z0-9_\.]*)\s*\(",
                     RegexOptions.CultureInvariant));
 
-            MatchCollection assignmentMatches = assignmentRegex.Matches(content);
             Match? candidate = null;
-
-            foreach (Match assignmentMatch in assignmentMatches)
+            for (Match assignmentMatch = assignmentRegex.Match(content); assignmentMatch.Success; assignmentMatch = assignmentMatch.NextMatch())
             {
                 if (adaptPosition >= 0 && assignmentMatch.Index > adaptPosition)
                     break;
@@ -691,9 +676,8 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         var adaptCalls = new List<(string expression, string destType, int adaptPosition)>();
 
         var primaryCalls = new Dictionary<int, int>();
-        MatchCollection matches = _adaptCallRegex.Matches(contentWithoutComments);
 
-        foreach (Match match in matches)
+        for (Match match = _adaptCallRegex.Match(contentWithoutComments); match.Success; match = match.NextMatch())
         {
             if (match.Groups.Count >= 3)
             {
@@ -726,8 +710,7 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         }
 
         // Extra pass: specifically catch patterns like "(await expr).Adapt<T>()" that may be missed
-        MatchCollection awaitMatches = _awaitParentheticalRegex.Matches(contentWithoutComments);
-        foreach (Match match in awaitMatches)
+        for (Match match = MatchIfPresent(_awaitParentheticalRegex, contentWithoutComments, "await"); match.Success; match = match.NextMatch())
         {
             if (match.Groups.Count >= 3)
             {
@@ -943,6 +926,55 @@ public sealed class AdaptGenerator : IIncrementalGenerator
         }
 
         return results.ToImmutable();
+    }
+
+    private static Match MatchIfPresent(Regex pattern, string input, string requiredToken) =>
+        input.IndexOf(requiredToken, StringComparison.Ordinal) < 0 ? Match.Empty : pattern.Match(input);
+
+    // Join at most five lines with spaces so a constructor on a later line can supply the type.
+    private static string ReadInitializerWindow(string content, int start)
+    {
+        Span<int> ends = stackalloc int[5];
+        int lines = 0;
+        int position = start;
+        while (lines < ends.Length)
+        {
+            int end = content.IndexOf('\n', position);
+            if (end < 0)
+            {
+                ends[lines++] = content.Length;
+                break;
+            }
+
+            ends[lines++] = end;
+            position = end + 1;
+        }
+
+        int length = ends[lines - 1] - start;
+        if (lines == 1)
+            return content.AsSpan(start, length).TrimEnd('\r').ToString();
+
+        char[]? rented = null;
+        Span<char> window = length <= 512 ? stackalloc char[length] : (rented = ArrayPool<char>.Shared.Rent(length));
+        try
+        {
+            int count = 0;
+            for (int i = 0; i < lines; i++)
+            {
+                if (i > 0)
+                    window[count++] = ' ';
+                ReadOnlySpan<char> line = content.AsSpan(start, ends[i] - start).TrimEnd('\r');
+                line.CopyTo(window.Slice(count));
+                count += line.Length;
+                start = ends[i] + 1;
+            }
+            return window.Slice(0, count).ToString();
+        }
+        finally
+        {
+            if (rented != null)
+                ArrayPool<char>.Shared.Return(rented);
+        }
     }
 
     private static readonly Regex _newPattern = new(@"(new\s+[a-zA-Z_][\w<>,]*?\s*\([^)]*\))\s*$", RegexOptions.CultureInvariant);
