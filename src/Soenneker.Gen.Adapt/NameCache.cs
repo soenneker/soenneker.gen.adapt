@@ -1,6 +1,7 @@
 ﻿using Microsoft.CodeAnalysis;
 using System.Collections.Generic;
-using System.Text;
+using System;
+using System.Buffers;
 
 namespace Soenneker.Gen.Adapt;
 
@@ -41,23 +42,37 @@ internal sealed class NameCache
         return NamespaceHelper.ToShortName(fq, _namespaceSink);
     }
 
+    // Each row maps 32 ASCII code points to a valid identifier character.
+    private const string _asciiNames =
+        "________________________________" +
+        "________________0123456789______" +
+        "_ABCDEFGHIJKLMNOPQRSTUVWXYZ_____" +
+        "_abcdefghijklmnopqrstuvwxyz_____";
+
     private static string Sanitize(string s)
     {
-        var sb = new StringBuilder(s.Length);
-        for (var i = 0; i < s.Length; i++)
+        int first = 0;
+        while (first < s.Length && SanitizeChar(s[first]) == s[first])
+            first++;
+        if (first == s.Length)
+            return s;
+
+        char[]? rented = null;
+        Span<char> buffer = s.Length <= 256 ? stackalloc char[s.Length] : (rented = ArrayPool<char>.Shared.Rent(s.Length));
+        try
         {
-            char ch = s[i];
-            if (ch is >= 'a' and <= 'z' ||
-                ch is >= 'A' and <= 'Z' ||
-                ch is >= '0' and <= '9')
-            {
-                sb.Append(ch);
-            }
-            else
-            {
-                sb.Append('_');
-            }
+            s.AsSpan(0, first).CopyTo(buffer);
+            for (int i = first; i < s.Length; i++)
+                buffer[i] = SanitizeChar(s[i]);
+
+            return buffer.Slice(0, s.Length).ToString();
         }
-        return sb.ToString();
+        finally
+        {
+            if (rented != null)
+                ArrayPool<char>.Shared.Return(rented);
+        }
     }
+
+    private static char SanitizeChar(char c) => c < _asciiNames.Length ? _asciiNames[c] : '_';
 }
