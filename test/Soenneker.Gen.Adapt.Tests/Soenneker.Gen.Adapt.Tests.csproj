@@ -25,11 +25,11 @@
         <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
         <PackageReference Include="Soenneker.Enums.DayOfWeek" Version="11.0.826" />
         <PackageReference Include="Soenneker.Tests.Attributes.Local" Version="11.0.235" />
-        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.316" />
+        <PackageReference Include="Soenneker.Tests.Benchmark" Version="11.0.317" />
         <PackageReference Include="Soenneker.Documents.Audit" Version="11.0.2710" />
         <PackageReference Include="Soenneker.Dtos.IdNamePair" Version="11.0.762" />
         <PackageReference Include="Soenneker.Utils.Test" Version="11.0.353" />
-        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1527" />
+        <PackageReference Include="Soenneker.Tests.Unit" Version="11.0.1528" />
         <PackageReference Include="TUnit" Version="1.96.0" />
     </ItemGroup>
 
